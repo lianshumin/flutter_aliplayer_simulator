@@ -38,7 +38,7 @@ typedef void (^LogInfoBlock)(AVPLogLevel level, NSString *strLog);
 @property(nonatomic, strong) NSObject<FlutterBinaryMessenger> *binaryMessenger;
 @property(nonatomic, strong) FlutterBasicMessageChannel *renderMethodChannel;
 @property(nonatomic, assign) AVPLogLevel mLogLevel;
-@property(nonatomic, assign) LogInfoBlock mLogBlock;
+@property(nonatomic, copy) LogInfoBlock mLogBlock;
 
 @end
 

@@ -22,7 +22,7 @@ void main() {
 
   testWidgets('native getters keep types and player settings stay isolated',
       (tester) async {
-    expect(await FlutterAliplayer.getSDKVersion(), contains('simulator-mock'));
+    expect(await FlutterAliplayer.getSDKVersion(), '7.19.0-simulator-mock');
     await FlutterAliplayer.setAudioSessionTypeForIOS(
         AliPlayerAudioSesstionType.none);
     final first = FlutterAliPlayerFactory.createAliPlayer(playerId: 'first');

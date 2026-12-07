@@ -90,9 +90,6 @@ public class FlutterAliplayerPlugin extends PlatformViewFactory implements Flutt
         // 根据依赖变量判断是否加载 Rts 库
         checkAvailableRts();
 
-        // 声明业务场景
-        AliPlayerGlobalSettings.setOption(AliPlayerGlobalSettings.SET_EXTRA_DATA, FlutterAliPlayerUtils.sdkVersion());
-
         // 加载功能模块
         loadPlugin();
 
@@ -122,6 +119,12 @@ public class FlutterAliplayerPlugin extends PlatformViewFactory implements Flutt
      * 包括视图工厂注册、下载器、媒体加载器、全局设置和悬浮窗管理器等组件
      */
     private void loadPlugin() {
+        // 提前初始化 Logger ,以免日志模块初始化异常
+        Logger.getInstance(this.mContext);
+
+        // 声明业务场景
+        AliPlayerGlobalSettings.setOption(AliPlayerGlobalSettings.SET_EXTRA_DATA, FlutterAliPlayerUtils.sdkVersion());
+
         // 注册平台视图工厂，用于创建播放器渲染视图
         // 视图标识符: flutter_aliplayer_render_view
         flutterPluginBinding.getPlatformViewRegistry().registerViewFactory("flutter_aliplayer_render_view", this);
@@ -145,11 +148,11 @@ public class FlutterAliplayerPlugin extends PlatformViewFactory implements Flutt
         mMediaLoaderV2Plugin.onAttachedToModule(flutterPluginBinding);
 
         // 初始化全局设置插件，用于配置播放器全局参数
-        mAliPlayerGlobalSettings = new FlutterAliPlayerGlobalSettings(flutterPluginBinding.getApplicationContext(), flutterPluginBinding);
+        mAliPlayerGlobalSettings = new FlutterAliPlayerGlobalSettings(this.mContext, flutterPluginBinding);
 
         // 初始化悬浮窗管理器，用于实现播放器悬浮窗功能
         // TODO: "Please confirm whether this feature is still needed. If not, we plan to remove this class in a future update."
-        mAliFloatWindowManager = new FlutterAliFloatWindowManager(flutterPluginBinding.getApplicationContext());
+        mAliFloatWindowManager = new FlutterAliFloatWindowManager(this.mContext);
 
     }
 
@@ -315,7 +318,7 @@ public class FlutterAliplayerPlugin extends PlatformViewFactory implements Flutt
             break;
             case "initService": {
                 byte[] data = (byte[]) call.arguments;
-                PrivateService.initService(flutterPluginBinding.getApplicationContext(), data);
+                PrivateService.initService(this.mContext, data);
                 result.success(null);
             }
             break;
@@ -553,7 +556,7 @@ public class FlutterAliplayerPlugin extends PlatformViewFactory implements Flutt
     }
 
     private Integer getLogLevel() {
-        return Logger.getInstance(flutterPluginBinding.getApplicationContext()).getLogLevel().getValue();
+        return Logger.getInstance(this.mContext).getLogLevel().getValue();
     }
 
     private String createDeviceInfo() {
@@ -575,7 +578,7 @@ public class FlutterAliplayerPlugin extends PlatformViewFactory implements Flutt
     }
 
     private void enableConsoleLog(Boolean enableLog) {
-        Logger.getInstance(flutterPluginBinding.getApplicationContext()).enableConsoleLog(enableLog);
+        Logger.getInstance(this.mContext).enableConsoleLog(enableLog);
     }
 
     private void setLogLevel(int level) {
@@ -597,7 +600,7 @@ public class FlutterAliplayerPlugin extends PlatformViewFactory implements Flutt
         } else {
             mLogLevel = Logger.LogLevel.AF_LOG_LEVEL_NONE;
         }
-        Logger.getInstance(flutterPluginBinding.getApplicationContext()).setLogLevel(mLogLevel);
+        Logger.getInstance(this.mContext).setLogLevel(mLogLevel);
     }
 
     private void setOnLogCallback(Boolean enableLog) {
@@ -611,7 +614,7 @@ public class FlutterAliplayerPlugin extends PlatformViewFactory implements Flutt
                 mEventSink.success(map);
             }
         } : null;
-        Logger.getInstance(flutterPluginBinding.getApplicationContext()).setLogCallback(mOnLogCallback);
+        Logger.getInstance(this.mContext).setLogCallback(mOnLogCallback);
     }
 
     /**

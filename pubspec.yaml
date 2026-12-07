@@ -1,7 +1,7 @@
 name: flutter_aliplayer
-description: Simulator-only iOS mock of flutter_aliplayer 7.18.0 for Flutter UI debugging.
+description: Simulator-only iOS mock of flutter_aliplayer 7.19.0 for Flutter UI debugging.
 publish_to: none
-version: 7.18.0
+version: 7.19.0
 #author: Alibaba
 homepage: https://www.aliyun.com/product/vod
 

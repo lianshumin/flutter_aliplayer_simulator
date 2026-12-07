@@ -71,7 +71,7 @@
     plugin.eventChannels = events;
     [registrar registerViewFactory:plugin withId:@"plugins.flutter_aliplayer"];
     [registrar publish:plugin];
-    NSLog(@"[flutter_aliplayer] SIMULATOR MOCK 7.18.0: video playback is disabled.");
+    NSLog(@"[flutter_aliplayer] SIMULATOR MOCK 7.19.0: video playback is disabled.");
 }
 
 - (NSMutableDictionary *)defaultPlayer {
@@ -153,7 +153,7 @@
         return;
     }
     if ([method isEqualToString:@"getLogLevel"]) { result(self.logLevel); return; }
-    if ([method isEqualToString:@"getSDKVersion"]) { result(@"7.18.0-simulator-mock"); return; }
+    if ([method isEqualToString:@"getSDKVersion"]) { result(@"7.19.0-simulator-mock"); return; }
     if ([method isEqualToString:@"getDeviceUUID"]) { result(@"simulator-mock"); return; }
     if ([method isEqualToString:@"isFeatureSupport"]) { result(@NO); return; }
     id value = state[method] ?: [self defaultPlayer][method];

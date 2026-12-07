@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name = 'flutter_aliplayer'
-  s.version = '7.18.0'
-  s.summary = 'Simulator-only mock of flutter_aliplayer 7.18.0.'
+  s.version = '7.19.0'
+  s.summary = 'Simulator-only mock of flutter_aliplayer 7.19.0.'
   s.description = 'Keeps the original Dart API while replacing the iOS SDK with a no-op implementation for UI debugging.'
   s.homepage = 'https://github.com/lianshumin/flutter_aliplayer_simulator'
   s.license = { :file => '../LICENSE' }

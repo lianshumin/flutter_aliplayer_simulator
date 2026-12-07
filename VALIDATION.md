@@ -1,14 +1,14 @@
 # 验证记录
 
-日期：2026-11-10（Asia/Shanghai）。
+日期：2026-12-07（Asia/Shanghai）。
 
-环境：Flutter 3.44.8 / Dart 3.12.2，Xcode 27.2；iPhone Duo 专用 iOS 27.2 arm64 模拟器。上层组件使用官方 aliplayer_widget 7.18.0；example/pubspec.lock 固定此次使用的依赖版本。
+环境：Flutter 3.47.7 / Dart 3.13.5，Xcode 27.2；iPhone Duo 专用 iOS 27.2 arm64 模拟器。上层组件使用官方 aliplayer_widget 7.19.0；example/pubspec.lock 固定此次使用的依赖版本。
 
 结果：
 
-- 新增示例及集成测试的 Flutter analyze 通过。
+- 示例及集成测试的 Flutter analyze 通过。
 - Ruby podspec 语法检查通过；解析后的 podspec 只依赖 Flutter。
-- 实际 iPhone Duo 上 3 组集成测试通过：原生查询的 Dart 类型、设置回读、多实例隔离、释放重建、无播放事件；全局初始化、两代预加载器和缓存清理；原版上层组件创建 UiKitView、播放/暂停调用、三轮挂载与退出。
+- iPhone Duo 模拟器上 3 组集成测试通过：Mock SDK 版本号、原生查询的 Dart 类型、设置回读、多实例隔离、释放重建、无播放事件；全局初始化、两代预加载器和缓存清理；原版上层组件创建 UiKitView、播放/暂停调用、三轮挂载与退出。
 - lib/、android/、ios/Classes/ 及 LICENSE 与官方发布包保持一致；iOS 原版 Classes 留作来源参考，不参与 Mock 编译。
 
 限制：

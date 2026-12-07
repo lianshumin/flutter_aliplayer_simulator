@@ -1,10 +1,10 @@
 # flutter_aliplayer iOS Simulator Mock
 
-基于官方发布包 **flutter_aliplayer 7.18.0**，供 JoyRead、JoyDrama 在 arm64 iOS 模拟器（最低 iOS 15.0）上调试 Flutter 界面。包名和 Dart API 保持 `flutter_aliplayer`，上层 `aliplayer_widget` 不需要 Fork。
+基于官方发布包 **flutter_aliplayer 7.19.0**，供 JoyRead、JoyDrama 在 arm64 iOS 模拟器（最低 iOS 15.0）上调试 Flutter 界面。包名和 Dart API 保持 `flutter_aliplayer`，上层 `aliplayer_widget` 不需要 Fork。
 
 ## 分支与来源
 
-- `main`、标签 `upstream-7.18.0`：未修改的官方发布包源码。
+- `main`、标签 `upstream-7.19.0`：未修改的官方发布包源码。
 - `simulator-mock`：iOS 模拟器 Mock，CocoaPods 只编译 `ios/MockClasses`。
 - 原版说明保存在 [README.upstream.md](README.upstream.md)，原有 LICENSE 和版权声明保留。
 - **不能把只配置了仓库 URL、未配置 ref 的 Git 依赖当作 Mock 使用。默认 main 仍是原版。**
@@ -50,7 +50,7 @@ fvm flutter run -d <模拟器 ID>
 
 ## 独立验证
 
-`example/` 直接使用原版 aliplayer_widget 7.18.0 和此插件，不 Mock Dart MethodChannel。集成测试通过真实的 iOS 原生实现检查：
+`example/` 直接使用原版 aliplayer_widget 7.19.0 和此插件，不 Mock Dart MethodChannel。集成测试通过真实的 iOS 原生实现检查：
 
 - 查询返回类型、设置回读、多播放器隔离、释放后重新创建；
 - 全局设置、两代预加载器、缓存清理；

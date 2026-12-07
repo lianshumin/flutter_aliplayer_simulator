@@ -9,7 +9,7 @@ dependencies:
     sdk: flutter
   flutter_aliplayer:
     path: ../
-  aliplayer_widget: 7.18.0
+  aliplayer_widget: 7.19.0
 dependency_overrides:
   flutter_aliplayer:
     path: ../
