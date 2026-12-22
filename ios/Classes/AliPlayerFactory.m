@@ -266,12 +266,7 @@ typedef void (^LogInfoBlock)(AVPLogLevel level, NSString *strLog);
 
 - (void)stopAndCleanupPictureInPictureForProxy:(AliPlayerProxy *)proxy {
     if (proxy.pipController) {
-        // 1. 先关闭 SDK 内部 PiP 生命周期监听，解除 contentSource/AVKit player controller 关联
-        [proxy.player setPictureInPictureEnable:NO];
-        // 2. 再关闭画中画窗口
-        if (proxy.pipController.isPictureInPictureActive) {
-            [proxy.pipController stopPictureInPicture];
-        }
+        [self setPictureInPictureEnabled:NO forProxy:proxy];
         proxy.pipController = nil;
     }
 }
@@ -2232,11 +2227,20 @@ bool playUrlCallBack(const char *srcURL, const char *srcFormat,
     FlutterResult result = arr[1];
     AliPlayerProxy *proxy = arr[2];
     BOOL enable = [arr[3] boolValue];
+    [self setPictureInPictureEnabled:enable forProxy:proxy];
+    result(nil);
+}
+
+- (void)setPictureInPictureEnabled:(BOOL)enable forProxy:(AliPlayerProxy *)proxy {
     if (enable) {
         [proxy.player setPictureinPictureDelegate:proxy];
+    } else if (proxy.pipController.isPictureInPictureActive) {
+        [proxy.pipController stopPictureInPicture];
+    } else {
+        // Drop the closed window before the SDK tears down the old rendering layer.
+        proxy.pipController = nil;
     }
     [proxy.player setPictureInPictureEnable:enable];
-    result(nil);
 }
 
 #pragma-- mark CicadaAudioSessionDelegate

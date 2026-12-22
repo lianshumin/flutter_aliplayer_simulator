@@ -619,7 +619,9 @@
  @param pictureInPictureController 画中画控制器
  */
 - (void)pictureInPictureControllerDidStopPictureInPicture:(AVPictureInPictureController *)pictureInPictureController {
-    [pictureInPictureController invalidatePlaybackState];
+    if (pictureInPictureController == self.pipController) {
+        [pictureInPictureController invalidatePlaybackState];
+    }
 }
 
 /**
