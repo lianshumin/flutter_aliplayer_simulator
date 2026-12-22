@@ -2232,6 +2232,9 @@ bool playUrlCallBack(const char *srcURL, const char *srcFormat,
     FlutterResult result = arr[1];
     AliPlayerProxy *proxy = arr[2];
     BOOL enable = [arr[3] boolValue];
+    if (enable) {
+        [proxy.player setPictureinPictureDelegate:proxy];
+    }
     [proxy.player setPictureInPictureEnable:enable];
     result(nil);
 }

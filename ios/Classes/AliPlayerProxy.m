@@ -280,6 +280,8 @@
 -(void)onPlayerEvent:(AliPlayer*)player eventType:(AVPEventType)eventType {
     switch (eventType) {
         case AVPEventPrepareDone:
+            // Rebind for the newly prepared source when reusing the player.
+            [player setPictureinPictureDelegate:self];
 //            self.eventSink(@{kAliPlayerMethod:@"onPrepared",kAliPlayerId:_playerId});
             if (self.onPrepareChannel){
                 NSDictionary *playerStatus = @{
@@ -661,15 +663,7 @@
  */
 - (void)pictureInPictureControllerWillStartPictureInPicture:(AVPictureInPictureController *)pictureInPictureController {
     self.eventSink(@{kAliPlayerMethod:@"WillStartPip",@"pipStatus":@(YES),kAliPlayerId:_playerId});
-    if (!_pipController) {
-         self.pipController = pictureInPictureController;
-        
-        
-        if (!self.player){
-            [self.player setPictureInPictureShowMode:AVP_SHOW_MODE_DEFAULT];
-            [self.player setPictureinPictureDelegate:self];
-        }
-      }
+    self.pipController = pictureInPictureController;
     self.isPipPaused = NO;
     [self.pipController invalidatePlaybackState];
 }
