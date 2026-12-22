@@ -36,6 +36,12 @@
  @param newStatus 新的播放器状态 参考AVPStatus
  */
 - (void)onPlayerStatusChanged:(AliPlayer*)player oldStatus:(AVPStatus)oldStatus newStatus:(AVPStatus)newStatus {
+    // 上一集完播时小窗已标记为暂停。新集起播后，让 AVKit 重新读取播放状态和时间范围。
+    if (newStatus == AVPStatusStarted && self.isPipPaused && self.pipController.isPictureInPictureActive) {
+        self.isPipPaused = NO;
+        [self.pipController invalidatePlaybackState];
+    }
+
     if (self.onStatusChangeChannel){
         
         NSDictionary *playerStatus = @{
