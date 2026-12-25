@@ -69,9 +69,16 @@ typedef void (^LogInfoBlock)(AVPLogLevel level, NSString *strLog);
 
               if (!proxy && playerId.length > 0 &&
                   ![call.method isEqualToString:@"createAliPlayer"]) {
+                  // 播放器销毁后仍可能收到 Flutter 的重复释放请求。释放接口保持幂等，
+                  // 其它接口返回明确错误，避免继续把空 proxy 传入原生调用链。
                   NSLog(@"flutter aliplayer sdk err : player whith playerId %@ "
                         @"is not exist",
                         playerId);
+                  if ([call.method isEqualToString:@"destroy"] || [call.method isEqualToString:@"releaseAsync"]) {
+                      result(nil);
+                  } else {
+                      result([FlutterError errorWithCode:@"player_not_found" message:@"Player has been released" details:playerId]);
+                  }
                   return;
               }
 
@@ -264,63 +271,38 @@ typedef void (^LogInfoBlock)(AVPLogLevel level, NSString *strLog);
     result(nil);
 }
 
-- (void)stopAndCleanupPictureInPictureForProxy:(AliPlayerProxy *)proxy {
-    if (proxy.pipController) {
-        [self setPictureInPictureEnabled:NO forProxy:proxy];
-        proxy.pipController = nil;
-    }
-}
-
 - (void)destroy:(NSArray *)arr {
-    FlutterResult result = arr[1];
-    AliPlayerProxy *proxy = arr[2];
-    [self stopAndCleanupPictureInPictureForProxy:proxy];
-    [proxy.player destroy];
-
-    if ([_playerProxyDic objectForKey:proxy.playerId]) {
-        [_playerProxyDic removeObjectForKey:proxy.playerId];
-    }
-
-    if (proxy.fapv) {
-        NSString *viewId =
-            [NSString stringWithFormat:@"%li", (long)proxy.fapv.viewId];
-        if ([_viewDic objectForKey:viewId]) {
-            [_viewDic removeObjectForKey:viewId];
-        }
-    }
-    // TODO 销毁注意移除对应的字典
-    //    if([player isKindOfClass:AliListPlayer.class]){
-    //        self.aliListPlayer = nil;
-    //    }else{
-    //        self.aliPlayer = nil;
-    //    }
-    result(nil);
+    // destroy 和 releaseAsync 共享同一套 PiP 清理流程，只保留同步销毁方式的差异。
+    [self destroyPlayer:arr asynchronously:NO];
 }
 
 - (void)releaseAsync:(NSArray *)arr {
+    // 异步释放也必须先完成 PiP 停止，避免 SDK 回调访问已经销毁的播放器。
+    [self destroyPlayer:arr asynchronously:YES];
+}
+
+- (void)destroyPlayer:(NSArray *)arr asynchronously:(BOOL)asynchronously {
     FlutterResult result = arr[1];
     AliPlayerProxy *proxy = arr[2];
-    [self stopAndCleanupPictureInPictureForProxy:proxy];
-    [proxy.player destroyAsync];
-
-    if ([_playerProxyDic objectForKey:proxy.playerId]) {
-        [_playerProxyDic removeObjectForKey:proxy.playerId];
-    }
-
+    // 先从注册表摘除旧 proxy。旧 PiP 的 didStop 可能晚于新播放器复用同一个 playerId，
+    // 这样可以避免旧回调误操作新播放器。
+    [self.playerProxyDic removeObjectForKey:proxy.playerId];
     if (proxy.fapv) {
-        NSString *viewId =
-            [NSString stringWithFormat:@"%li", (long)proxy.fapv.viewId];
-        if ([_viewDic objectForKey:viewId]) {
-            [_viewDic removeObjectForKey:viewId];
+        NSString *viewId = [NSString stringWithFormat:@"%li", (long)proxy.fapv.viewId];
+        if (self.viewDic[viewId] == proxy.fapv) {
+            [self.viewDic removeObjectForKey:viewId];
         }
     }
-    // TODO 销毁注意移除对应的字典
-    //    if([player isKindOfClass:AliListPlayer.class]){
-    //        self.aliListPlayer = nil;
-    //    }else{
-    //        self.aliPlayer = nil;
-    //    }
-    result(nil);
+    // setPictureInPictureEnabled 会在 AVKit 完成 didStop 后才回调 completion，
+    // 因此播放器销毁严格发生在 PiP 生命周期结束之后。
+    [proxy setPictureInPictureEnabled:NO completion:^{
+        if (asynchronously) {
+            [proxy.player destroyAsync];
+        } else {
+            [proxy.player destroy];
+        }
+        result(nil);
+    }];
 }
 
 - (void)setAudioSessionTypeForIOS:(NSArray *)arr {
@@ -2227,20 +2209,10 @@ bool playUrlCallBack(const char *srcURL, const char *srcFormat,
     FlutterResult result = arr[1];
     AliPlayerProxy *proxy = arr[2];
     BOOL enable = [arr[3] boolValue];
-    [self setPictureInPictureEnabled:enable forProxy:proxy];
-    result(nil);
-}
-
-- (void)setPictureInPictureEnabled:(BOOL)enable forProxy:(AliPlayerProxy *)proxy {
-    if (enable) {
-        [proxy.player setPictureinPictureDelegate:proxy];
-    } else if (proxy.pipController.isPictureInPictureActive) {
-        [proxy.pipController stopPictureInPicture];
-    } else {
-        // Drop the closed window before the SDK tears down the old rendering layer.
-        proxy.pipController = nil;
-    }
-    [proxy.player setPictureInPictureEnable:enable];
+    // Flutter 调用需要等待原生 PiP 状态切换完成，尤其是停用时不能提前返回。
+    [proxy setPictureInPictureEnabled:enable completion:^{
+        result(nil);
+    }];
 }
 
 #pragma-- mark CicadaAudioSessionDelegate

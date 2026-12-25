@@ -52,8 +52,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property(nonatomic,strong) FlutterAliPlayerView *fapv;
 
-// 设置画中画控制器，在画中画即将启动的回调方法中设置，并需要在页面准备销毁时主动将其设置为nil，建议设置
-@property (nonatomic, strong) AVPictureInPictureController *pipController;
+// 保存当前 AVKit 控制器。控制器在 didStop 回调完成前不能提前释放，否则 SDK 仍可能回调旧对象。
+@property (nonatomic, strong, nullable) AVPictureInPictureController *pipController;
+
+// 串行化 PiP 开关请求，并在停止完成后执行 completion。
+- (void)setPictureInPictureEnabled:(BOOL)enabled completion:(dispatch_block_t)completion;
 
 -(void)bindPlayerView:(FlutterAliPlayerView*)fapv;
 

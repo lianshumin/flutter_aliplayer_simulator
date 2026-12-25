@@ -15,6 +15,10 @@ A new flutter plugin project.
   s.source           = { :path => '.' }
   s.source_files = 'Classes/**/*'
   s.public_header_files = 'Classes/**/*.h'
+  # PiP 生命周期回归测试覆盖关闭、启动中停用和启动失败三个时序。
+  s.test_spec 'PipTests' do |tests|
+    tests.source_files = 'Tests/**/*.m'
+  end
   s.dependency 'Flutter'
 
   # 定义 SDK 内核

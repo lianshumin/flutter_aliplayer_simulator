@@ -9,7 +9,22 @@
 #import <MJExtension/MJExtension.h>
 #import "AliChannelPool.h"
 
+typedef NS_ENUM(NSUInteger, AliPipWindowState) {
+    // 没有 AVKit 窗口，可以直接切换 SDK 能力。
+    AliPipWindowClosed,
+    // 已收到启动回调，等待 AVKit 完成启动。
+    AliPipWindowStarting,
+    // PiP 正在显示，停用请求必须等待 didStop。
+    AliPipWindowActive,
+    // 已开始关闭，屏蔽重复操作直到 AVKit 返回 didStop。
+    AliPipWindowStopping,
+};
+
 @interface AliPlayerProxy ()
+// 这组状态和队列把 Flutter 请求与 AVKit 的异步回调串起来，避免销毁时序竞争。
+@property (nonatomic) AliPipWindowState pipWindowState;
+@property (nonatomic) BOOL pipEnabled;
+@property (nonatomic, strong) NSMutableArray<dispatch_block_t> *pendingPipRequests;
 @property(nonatomic,strong) NSTimer *timer;
 
 // 监听画中画当前是否是暂停状态
@@ -36,7 +51,8 @@
  @param newStatus 新的播放器状态 参考AVPStatus
  */
 - (void)onPlayerStatusChanged:(AliPlayer*)player oldStatus:(AVPStatus)oldStatus newStatus:(AVPStatus)newStatus {
-    // 上一集完播时小窗已标记为暂停。新集起播后，让 AVKit 重新读取播放状态和时间范围。
+    // 上一集完播时小窗已标记为暂停。复用同一播放器播放下一集时，
+    // 让 AVKit 重新读取播放状态和时间范围。
     if (newStatus == AVPStatusStarted && self.isPipPaused && self.pipController.isPictureInPictureActive) {
         self.isPipPaused = NO;
         [self.pipController invalidatePlaybackState];
@@ -325,7 +341,8 @@
             break;
         case AVPEventCompletion:
             self.eventSink(@{kAliPlayerMethod:@"onCompletion",kAliPlayerId:_playerId});
-            if (_pipController) {
+            // 只有仍在显示的 PiP 才需要刷新暂停状态，已关闭的旧控制器不能再被访问。
+            if (_pipController.isPictureInPictureActive) {
                    self.isPipPaused = YES; // 播放结束后，将画中画状态变更为暂停
                    [self.pipController invalidatePlaybackState];
                 }
@@ -550,6 +567,67 @@
 
 
 #pragma mark -- AliPlayerPictureInPictureDelegate
+
+- (void)setPictureInPictureEnabled:(BOOL)enabled completion:(dispatch_block_t)completion {
+    // PiP 回调由 AVKit 异步触发。窗口尚未关闭时，把后续请求排队，
+    // 确保 setPictureInPictureEnable、stopPictureInPicture 和 destroy 按顺序执行。
+    if (self.pipWindowState == AliPipWindowStopping ||
+        (!enabled && self.pipWindowState != AliPipWindowClosed) || self.pendingPipRequests.count) {
+        if (!self.pendingPipRequests) {
+            self.pendingPipRequests = [NSMutableArray array];
+        }
+        __weak AliPlayerProxy *weakSelf = self;
+        [self.pendingPipRequests addObject:^{
+            [weakSelf setPictureInPictureEnabled:enabled completion:completion];
+        }];
+        if (self.pipWindowState == AliPipWindowActive) {
+            // 主动停用时先请求 AVKit 关闭窗口，真正的 SDK 停用在 didStop 中继续。
+            self.pipWindowState = AliPipWindowStopping;
+            [self.pipController stopPictureInPicture];
+        }
+        return;
+    }
+
+    if (enabled != self.pipEnabled) {
+        self.pipEnabled = enabled;
+        if (enabled) {
+            // 每次重新启用都重新绑定 delegate，支持播放器复用和切换播放源。
+            [self.player setPictureinPictureDelegate:self];
+        }
+#if DEBUG
+        NSLog(@"[PiP] SDK begin player=%@ controller=%p enabled=%d", self.playerId, self.pipController, enabled);
+#endif
+        [self.player setPictureInPictureEnable:enabled];
+#if DEBUG
+        NSLog(@"[PiP] SDK end player=%@ controller=%p enabled=%d", self.playerId, self.pipController, enabled);
+#endif
+        if (!enabled) {
+            // 只有完成停止后才释放 controller，避免旧回调访问悬空对象。
+            self.pipController = nil;
+        }
+    }
+    completion();
+}
+
+- (void)finishPipWindow:(AVPictureInPictureController *)controller {
+    if (controller != self.pipController) {
+        return;
+    }
+    // didStop 或 failedToStart 之后再解除屏障，并在主线程执行排队请求。
+    self.pipWindowState = AliPipWindowStopping;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (self.pipController != controller || self.pipWindowState != AliPipWindowStopping) {
+            return;
+        }
+        self.pipWindowState = AliPipWindowClosed;
+        NSArray<dispatch_block_t> *requests = self.pendingPipRequests;
+        self.pendingPipRequests = nil;
+        for (dispatch_block_t request in requests) {
+            request();
+        }
+    });
+}
+
 /**
  @brief 画中画窗口尺寸变化
  @param pictureInPictureController  画中画控制器
@@ -563,6 +641,8 @@
  @param pictureInPictureController 画中画控制器
  */
 - (void)pictureInPictureController:(AVPictureInPictureController *)pictureInPictureController failedToStartPictureInPictureWithError:(NSError *)error {
+    // 启动失败也必须释放停止屏障，否则等待中的销毁请求会永久挂起。
+    [self finishPipWindow:pictureInPictureController];
 }
 
 /**
@@ -571,11 +651,8 @@
  @param completionHandler 调用并传值YES以允许系统结束恢复播放器用户接口
  */
 - (void)pictureInPictureController:(AVPictureInPictureController *)pictureInPictureController restoreUserInterfaceForPictureInPictureStopWithCompletionHandler:(void (^)(BOOL))completionHandler {
-    if (_pipController) {
-          _pipController = nil;
-      }
-      completionHandler(YES);
-    
+    // AVKit 仍可能在 completion 后发送 didStop，controller 的释放统一交给 finishPipWindow。
+    completionHandler(YES);
 }
 
 /**
@@ -617,7 +694,17 @@
  @param pictureInPictureController 画中画控制器
  */
 - (void)pictureInPictureControllerDidStartPictureInPicture:(AVPictureInPictureController *)pictureInPictureController {
-    [pictureInPictureController invalidatePlaybackState];
+    if (pictureInPictureController != self.pipController || self.pipWindowState != AliPipWindowStarting) {
+        return;
+    }
+    self.pipWindowState = AliPipWindowActive;
+    if (self.pendingPipRequests.count) {
+        // 停用请求可能先于 AVKit 的启动完成回调到达，启动后立即转入停止流程。
+        self.pipWindowState = AliPipWindowStopping;
+        [pictureInPictureController stopPictureInPicture];
+    } else {
+        [pictureInPictureController invalidatePlaybackState];
+    }
 }
 
 /**
@@ -625,9 +712,11 @@
  @param pictureInPictureController 画中画控制器
  */
 - (void)pictureInPictureControllerDidStopPictureInPicture:(AVPictureInPictureController *)pictureInPictureController {
-    if (pictureInPictureController == self.pipController) {
-        [pictureInPictureController invalidatePlaybackState];
-    }
+#if DEBUG
+    NSLog(@"[PiP] didStop player=%@ controller=%p", self.playerId, pictureInPictureController);
+#endif
+    // 只有匹配当前 controller 的 didStop 才能继续释放和销毁流程。
+    [self finishPipWindow:pictureInPictureController];
 }
 
 /**
@@ -670,8 +759,10 @@
  @param pictureInPictureController 画中画控制器
  */
 - (void)pictureInPictureControllerWillStartPictureInPicture:(AVPictureInPictureController *)pictureInPictureController {
-    self.eventSink(@{kAliPlayerMethod:@"WillStartPip",@"pipStatus":@(YES),kAliPlayerId:_playerId});
+    // 记录新的 AVKit controller，并把窗口标记为启动中，阻止并发停用直接清理对象。
     self.pipController = pictureInPictureController;
+    self.pipWindowState = AliPipWindowStarting;
+    self.eventSink(@{kAliPlayerMethod:@"WillStartPip",@"pipStatus":@(YES),kAliPlayerId:_playerId});
     self.isPipPaused = NO;
     [self.pipController invalidatePlaybackState];
 }
@@ -681,9 +772,13 @@
  @param pictureInPictureController 画中画控制器
  */
 - (void)pictureInPictureControllerWillStopPictureInPicture:(AVPictureInPictureController *)pictureInPictureController {
+    // 忽略旧窗口的回调，避免旧 PiP 影响当前播放器的状态。
+    if (pictureInPictureController != self.pipController) {
+        return;
+    }
+    self.pipWindowState = AliPipWindowStopping;
     self.isPipPaused = NO;
     self.eventSink(@{kAliPlayerMethod:@"WillStopPip",@"pipStatus":@(YES),kAliPlayerId:_playerId});
-      [self.pipController invalidatePlaybackState];
 }
 
 -(void)bindPlayerView:(FlutterAliPlayerView*)fapv{
